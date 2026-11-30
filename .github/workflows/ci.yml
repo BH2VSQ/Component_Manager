@@ -240,6 +240,8 @@ jobs:
           --tests 'com.componentvault.android.ui.screen.MovementsVisibilityUiTest'
           --tests 'com.componentvault.android.ui.screen.OfficialParameterLocalizationTest'
           --tests 'com.componentvault.android.ui.screen.SettingsDraftUiTest'
+          --tests 'com.componentvault.android.data.AppearancePreferencesTest'
+          --tests 'com.componentvault.android.ui.theme.AppearanceThemeTest'
           --tests 'com.componentvault.android.ui.screen.SettingsAdaptiveDraftUiTest'
           --tests 'com.componentvault.android.ui.screen.InventoryTabletRowUiTest'
           --tests 'com.componentvault.android.ui.screen.InventoryShortViewportUiTest'

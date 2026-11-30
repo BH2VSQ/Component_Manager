@@ -2,6 +2,7 @@ package com.componentvault.android.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.provider.Settings
@@ -286,15 +287,22 @@ class InventoryRepository(
 
     internal fun clearLookupCache() = catalogService.clearLookupCache()
 
-    fun loadSyncConfiguration(): SyncConfiguration {
+    fun loadSyncConfiguration(): SyncConfiguration = loadSyncConfiguration(appContext)
+
+    internal fun loadSyncConfiguration(language: AppLanguage): SyncConfiguration =
+        loadSyncConfiguration(contextForLanguage(language))
+
+    private fun loadSyncConfiguration(textContext: Context): SyncConfiguration {
         ensureDefaultSettings()
         val generation = preferences.getInt(InventoryPreferenceKeys.SYNC_CONFIG_GENERATION, 0)
         val currentRun = preferences.getInt(InventoryPreferenceKeys.SYNC_RUN_GENERATION, 0) == generation
         val pending = syncService.pendingSummary()
+        val syncNever = textContext.getString(R.string.sync_never)
+        val noSyncYet = textContext.getString(R.string.sync_no_sync_yet)
         return SyncConfiguration(
             syncState = if (currentRun) preferences.getString(InventoryPreferenceKeys.SYNC_RUN_STATE, "").orEmpty() else "",
             syncPhase = if (currentRun) preferences.getString(InventoryPreferenceKeys.SYNC_RUN_PHASE, "").orEmpty() else "",
-            syncSummary = syncService.summary(currentRun, pending),
+            syncSummary = syncService.summary(currentRun, pending, textContext),
             bomLastSyncedAt = if (preferences.getInt(InventoryPreferenceKeys.BOM_SUCCESS_GENERATION, 0) == generation)
                 preferences.getString(InventoryPreferenceKeys.BOM_LAST_SYNCED_AT, "").orEmpty() else "",
             pendingInventory = pending.first,
@@ -306,11 +314,19 @@ class InventoryRepository(
             apiToken = preferences.getString(InventoryPreferenceKeys.API_TOKEN, "") ?: "",
             autoSyncEnabled = preferences.getBoolean(InventoryPreferenceKeys.AUTO_SYNC_ENABLED, false),
             lastSyncedAt = if (preferences.getInt(InventoryPreferenceKeys.INVENTORY_SUCCESS_GENERATION, 0) == generation)
-                preferences.getString(InventoryPreferenceKeys.LAST_SYNCED_AT, text(R.string.sync_never)).orEmpty()
-                else text(R.string.sync_never),
-            lastSyncMessage = if (currentRun) preferences.getString(InventoryPreferenceKeys.LAST_SYNC_MESSAGE, text(R.string.sync_no_sync_yet)).orEmpty()
-                else text(R.string.sync_no_sync_yet),
+                preferences.getString(InventoryPreferenceKeys.LAST_SYNCED_AT, syncNever).orEmpty()
+                else syncNever,
+            lastSyncMessage = if (currentRun) preferences.getString(InventoryPreferenceKeys.LAST_SYNC_MESSAGE, noSyncYet).orEmpty()
+                else noSyncYet,
         )
+    }
+
+    private fun contextForLanguage(language: AppLanguage): Context {
+        val locale = java.util.Locale.forLanguageTag(language.storageValue)
+        val configuration = Configuration(appContext.resources.configuration).apply {
+            setLocale(locale)
+        }
+        return appContext.createConfigurationContext(configuration)
     }
 
     fun loadAppPreferences(): AppPreferences {

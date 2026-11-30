@@ -1839,4 +1839,3 @@ private fun TypedInventoryDetailDialog(
         )
     }
 }
-

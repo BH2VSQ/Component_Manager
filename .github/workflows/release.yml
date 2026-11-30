@@ -280,14 +280,14 @@ jobs:
           AAPT="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
           PACKAGE_NAME=$("$AAPT" dump badging "$APK_PATH" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)
-          if [[ "$PACKAGE_NAME" != 'com.bh2vsq.componentmanager' ]]; then
+          if [[ "$PACKAGE_NAME" != 'com.componentvault.android' ]]; then
             echo "::error::Unexpected APK applicationId: $PACKAGE_NAME"
             exit 1
           fi
           "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
 
           mkdir -p artifacts/android
-          ASSET_NAME='component-manager-bh2vsq-android-release.apk'
+          ASSET_NAME='component-vault-android-release.apk'
           cp "$APK_PATH" "artifacts/android/$ASSET_NAME"
           echo "asset_name=$ASSET_NAME" >> "$GITHUB_OUTPUT"
 

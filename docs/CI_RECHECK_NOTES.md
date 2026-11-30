@@ -1,6 +1,6 @@
 # CI recheck — Hotfix 4
 
-Latest inspected run: https://github.com/BH2VSQ/Component_Manager/actions/runs/46309458213
+Latest inspected run: https://github.com/Rafael-Ikaros/Component_Manager/actions/runs/46309458213
 
 Observed results:
 - Android Debug APK build: passed.

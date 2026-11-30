@@ -2,7 +2,7 @@
 
 当前更新流程适用于 Android。Windows 独立客户端自 2026-11-25 起停止更新和发布，历史源码及 Release 附件保留；后续 Windows 功能计划集成到贴片机上位机项目。旧 Windows 的更新检查界面仍然存在，但新版本不再提供对应安装包。
 
-Android 的“设置 → 关于”显示应用名称、作者 BH2VSQ、当前安装版本、
+Android 的“设置 → 关于”显示应用名称、作者 Rafael-Ikaros、当前安装版本，
 项目地址和 GPLv3 开源许可，并提供独立的“应用更新”区域。从主导航的“设置”
 进入。检查不需要登录 GitHub、自建服务器或 API 密钥，
 也不会向 GitHub 发送库存同步令牌。
@@ -27,8 +27,8 @@ Android 发布说明使用文本显示；历史 Windows 使用 Markdown 渲染�
 
 ## 发布来源与文件名
 
-版本源固定为 [BH2VSQ/Component_Manager Releases](https://github.com/BH2VSQ/Component_Manager/releases)，
-正式通道 API 为 `https://api.github.com/repos/BH2VSQ/Component_Manager/releases/latest`；
+版本源固定为 [Rafael-Ikaros/Component_Manager Releases](https://github.com/Rafael-Ikaros/Component_Manager/releases)，
+正式通道 API 为 `https://api.github.com/repos/Rafael-Ikaros/Component_Manager/releases/latest`；
 Dev 通道读取公开 Release 列表。
 读取 `tag_name`、`published_at`、`body`、`html_url` 和 `assets`。本项目使用
 `vMAJOR.MINOR.PATCH` 正式发布标签和 `vMAJOR.MINOR.PATCH-dev.N` 测试标签。
@@ -37,7 +37,7 @@ API 的公开资源读取契约见 [GitHub 官方文档](https://docs.github.com
 
 | 平台 | Release 资产 |
 | --- | --- |
-| Android | `component-manager-bh2vsq-android-release.apk` |
+| Android | `component-vault-android-release.apk` |
 | Windows 历史便携版（已停止发布） | `component-vault-windows-portable-x64.zip` |
 
 完整 Release 提供 Android APK 和 Web ZIP，Android 专用预发布仅提供 APK。Windows 文件名用于识别历史附件。只有正确名称且属于同一仓库、
@@ -46,7 +46,9 @@ API 的公开资源读取契约见 [GitHub 官方文档](https://docs.github.com
 
 ## 安装注意事项
 
-本分支的 Android `applicationId` 为 `com.bh2vsq.componentmanager`，上游仍使用 `com.componentvault.android`。两者应用身份不同，因此可以同时安装；但 Android 不会把旧包名应用的私有 SQLite 数据自动迁移到新包名。首次切换请先在旧应用导出 `.pack` 备份，再安装本分支并导入；若旧应用已连接同一同步账户，也可在新应用登录同一账户后执行同步。
+本分支 Android `applicationId` 为 `com.componentvault.android`，与上游一致。由此前 fork 专用包名 `com.bh2vsq.componentmanager` 迁移到本包时，Android 会将它识别为另一个应用，旧应用私有数据不会自动迁移。请先在旧应用导出 `.pack` 备份，再安装本包并导入；验证新安装的元件、库位、库存、流水和项目数据无误后，再考虑卸载旧应用。
+
+若设备已安装上游官方包，能否直接覆盖安装还取决于 APK 签名证书是否与已安装版本一致。PR 分支构建产物不能替代上游 Release 签名验证；请以实际 APK 的签名证书和 CI Release 结果为准。
 
 Android 正式版和发布的 Dev APK 使用同一发布签名、保留相同应用身份。开发 Debug APK 与
 正式 Release APK 的签名通常不同，不能直接覆盖；不要为更新随意卸载当前应用，

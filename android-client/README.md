@@ -26,7 +26,7 @@
 .\android-client\gradlew.bat -p android-client assembleRelease --no-daemon
 ```
 
-Windows 也可使用 `scripts/android-gradle.ps1`。本分支安装包名为 `com.bh2vsq.componentmanager`，源码 `namespace` 保持 `com.componentvault.android`。
+Windows 也可使用 `scripts/android-gradle.ps1`。Android applicationId 与上游保持一致：`com.componentvault.android`。
 签名发布所需的四个 Secrets、Workflow 触发方式和首次发布验收见[Android GitHub Actions 发布指南](../docs/android-release-github-actions.md)及
 [运维手册](../docs/runbook.md#android-release-secrets)。构建成功不代表相机、键盘或打印机已经实测。
 

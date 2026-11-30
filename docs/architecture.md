@@ -38,22 +38,22 @@ BOM 成本来自本次只读预览的库存均价，不从参考报价或预设�
 
 ## 可选网页更新服务
 
-普通部署由一个 `app` 容器同时提供 API 与 Nginx 管理台，不再拆分 API/Web 业务容器。API 在容器内监听 `8787`，Web 在容器内监听 `80`；Compose 同时发布两个端口。浏览器仍使用配置的公开 API 地址，首次设置及业务数据保存在 `/data`。手动部署见[操作指南](docker-manual.md)。
+普通部署可手动创建 API/Web 容器或使用普通 Compose，两者均不向业务容器挂载 Docker socket、不要求特权模式。Web 由浏览器直连配置的 API 地址，不依赖 Compose 内部服务名；首次配置保存在 API 的 `/data`。手动部署见[操作指南](docker-manual.md)。
 
-当前默认镜像命令为 `all`，进程监管器同时启动 Uvicorn 与 Nginx，并在任一必要服务异常退出时停止容器，让 Docker 统一重启。`api`、`web` 角色仅保留给诊断和旧部署兼容；`web-*` 标签也只作为历史拆分部署的兼容入口。可选更新 worker 使用 `updater` 角色和独立辅助容器，不承载库存 API 或 Web 页面。
+开发版从 `0.7.9-dev.30` 起在同一镜像内提供 API、Nginx 管理台和单 worker 更新服务。启动命令分别为 `api`、`web`、`updater`，默认 `api`。每个容器运行一个角色；健康检查按该角色选择接口。现有 `web-*` 标签作为兼容入口，默认启动 Web。`0.7.9-dev.8` 至 `0.7.9-dev.29` 的旧开发版仍由独立 API 镜像和 `web-*` 管理镜像组成，后者也可用 `command: [updater]` 启动更新服务。
 
-只有 updater 挂载 Docker socket、原部署目录和任务卷。更新时重建单一 `app`，保留 updater 运行以及应用 `/data`。升级部署结构见[部署教程](server-web-update.md#使用统一镜像)。
+只给 updater 挂载 Docker socket、原部署目录和任务卷。更新 API/Web 时保留正在运行的 updater 容器，运行版本可因此暂时不同。升级部署结构见[部署教程](server-web-update.md#使用统一镜像)。
 
 网页更新是可选部署能力。首次启用时，将独立 updater 加入原 Compose 项目并共享原数据卷。完整模板从 Compose 取得项目名，管理员通过 `COMPONENT_VAULT_DEPLOY_DIR` 指定原项目目录。启用后由管理员选择渠道、确认并提交更新作业，版本检测仍是独立的只读操作。
 
 没有配置 updater 时，管理台正常展示手动更新说明及教程，上方版本检查仍可使用；不要求用户授权 Docker 管理权限。旧 API 没有更新能力接口时采用相同的手动路径。Docker socket 的管理权限不限于指定 Compose 项目，程序只更新本项目是逻辑约束，不是宿主机权限隔离。
 
-`docker-compose.hub-web-update.yml` 是网页更新的完整部署模板，包含单一 `app` 与辅助 `updater`。CI 检查它与普通 Hub 部署使用相同的 API/Web 端口和数据卷，并核对 updater 的独立任务卷和同路径目录挂载。已有项目迁移时沿用自定义端口、数据来源和网络。SQLite 路径由 API 镜像提供，MQTT 与目录的高级环境覆盖仅在需要时由部署显式传入。
+`docker-compose.hub-web-update.yml` 是网页更新的完整部署模板，默认启动 Web。CI 直接检查它与普通 Hub 部署使用相同的默认 API/Web 端口和数据卷，并核对 updater 的独立任务卷和同路径目录挂载。已有项目迁移时沿用自定义端口、数据来源和网络。SQLite 路径由 API 镜像提供，MQTT 与目录的高级环境覆盖仅在需要时由部署显式传入。
 
 - `server/app/admin/update_agent.py` 只为管理员代理固定 `UPDATER_URL` 的内部作业接口，沿用会话/CSRF；读取3秒、写入5秒超时。内部令牌自动原子创建，使用显式 `UPDATE_TOKEN_FILE` 或原数据库父目录，绝不返回浏览器，不修改账户密钥。
-- 独立 `updater/app.py` 以单 worker 和 SQLite 持久化任务，按项目串行执行现有 Compose helper。`app` 重建不终止更新任务；updater 重启后将未完成作业重新排队。只保留最近100条终态记录，支持幂等请求和失败重试。
+- 独立 `updater/app.py` 以单 worker 和 SQLite 持久化任务，按项目串行执行现有 Compose helper。API 重建不终止更新任务；updater 重启后将未完成作业重新排队。只保留最近100条终态记录，支持幂等请求和失败重试。
 - 只有 updater 挂载 Docker socket，原部署目录以同绝对路径RW映射，API实际数据目录只读共享，任务另用持久卷。不克隆 HostConfig，不绕开原 Compose；仅替换 API 和已部署的 Web，不替换 updater 或其它应用。
-- 在线任务固定要求 `app` 的 `io.componentvault.server-update=1` 能力标签，再检查版本/提交；拉取/校验失败发生在 `.env` 和容器变更前。开始重建后不承诺原子切换或数据库自动回滚；成功要求 API 目标健康与 Web 恢复。
+- 在线任务固定要求 API/Web 的 `io.componentvault.server-update=1` 能力标签，再检查版本/提交配套；拉取/校验失败发生在 `.env` 和容器变更前。开始重建后不承诺原子切换或数据库自动回滚；成功要求 API 目标健康与 Web 恢复。
 - React 使用单一渠道选择，按作业轮询并在断线后重连；恢复和兼容边界见 [网页更新配置](server-web-update.md)。
 
 ## 服务端批量删除与 Docker 渠道
@@ -61,9 +61,9 @@ BOM 成本来自本次只读预览的库存均价，不从参考报价或预设�
 - `POST /admin-api/components/bulk-delete` 使用认证账户的 SQLite、Web 写入开关和同一批次 request_id；每批 1–100 个唯一 ID 与版本。单个短事务复用单删墓碑、同步变更及 MQTT outbox，冲突/缺失全部回滚；数量、分配和历史流水保留，不硬删除业务行。
 - 库存页通过显式多选模式进入当前页批量操作。窄屏使用底部导航、紧凑结果列表，以及独立的库存工具和详情对话框。详情关闭后回到原列表位置。概览、同步和 BOM 预设在窄屏展示列表，设置按功能分组。
 - `POST /admin-api/about/check-update?channel=stable|dev` 默认 stable。stable 只接受正式版；dev 按语义版本比较有效正式/开发发布（不含草稿）。浏览器按 API 地址保存检测偏好，接口不拉镜像或操作宿主机。
-- `docker-ci.yml` 按相关路径验证镜像与 Compose 单容器布局；`server-image.yml` 独立发布多架构镜像，接受 dev 和正式 tag。`release-from-changelog.yml` 在 sync/tag 后并行调用 Docker 与原生附件流程，不依赖机器人创建 tag 再触发工作流。Docker 凭据/失败不再阻断原生附件 job。
+- `docker-ci.yml` 按相关路径独立验证镜像及三个角色；`server-image.yml` 独立发布多架构镜像，接受 dev 和正式 tag。`release-from-changelog.yml` 在 sync/tag 后并行调用 Docker 与原生附件流程，不依赖机器人创建 tag 再触发工作流。Docker 凭据/失败不再阻断原生附件 job。
 - Docker 发布按队列串行执行。先查询固定标签，并按摘要核对已有镜像的 `linux/amd64`、`linux/arm64` 和发布身份。只构建仓库明确返回缺失的固定标签，发布后回读完整镜像组合。启用渠道发布时，隔离 Compose 项目先验证 Web 更新及数据保留，再把对应的浮动标签指向已验证的镜像摘要。手动补发默认只补固定标签。
-- 单容器 Hub Compose 默认以 `latest` 或 `COMPONENT_VAULT_DOCKER_CHANNEL=dev` 选择应用镜像，`COMPONENT_VAULT_IMAGE` 可固定镜像。新模板不再使用 `COMPONENT_VAULT_WEB_IMAGE`。部署助手通过 `app` 服务及 `io.componentvault.compose-layout=single` 标识选择单容器更新路径；历史 `api` + `admin-web` 模板仍使用兼容的 `web-*` 标签。部署助手复用原项目和 Compose 文件，保存 `.env` 后只重建 `app`。[部署指南](docker-quickstart.md)
+- 统一镜像 Hub Compose 默认以 `latest` 或 `COMPONENT_VAULT_DOCKER_CHANNEL=dev` 选择同一标签，`COMPONENT_VAULT_IMAGE` 可固定镜像。显式配置的 `COMPONENT_VAULT_WEB_IMAGE` 仍优先覆盖 Web 和 updater。部署助手根据 API 容器上由 Compose 写入的 `io.componentvault.compose-layout=unified` 标识选择同一标签；旧模板继续使用配套的 `web-*`。镜像标识用于校验目标兼容性，部署助手复用原项目和 Compose 文件，保存 `.env` 后重建 API/Web。[部署指南](docker-quickstart.md)
 
 应用品牌母版位于 `docs/design/branding/component-vault-logo-ikaros.png`。`tools/branding/generate_icons.py` 使用 Pillow 生成现有路径的派生资源；Android 使用应用自有 mipmap 与自适应前景/白色背景，Windows 的 EXE 与 `AppWindow` 共用多尺寸 `Assets/ComponentVault.ico`；Web 使用 `public` 下的 Logo 与 favicon。派生资源随客户端或 Web 构建发布，dev 不推动 Docker 正式标签。
 
@@ -103,7 +103,10 @@ BOM 成本来自本次只读预览的库存均价，不从参考报价或预设�
 - Android 拉取按元件 ID 写入。相同 SKU 仍被另一条本地记录占用时回滚拉取，保留本地数据、待同步记录和游标。编辑器保存时核对打开表单时的版本，避免覆盖表单打开后发生的库存变动。
 - Android 收到库存版本冲突后，在设置的同步页提供复核入口。预览读取服务端库存和库位，确认时再次核对服务端版本、本地待同步流水和库位。复核按元件处理，沿用库存事务和成本规则。原本地快照归档后，已核对的流水基于服务端库存重新计算，按原流水 ID 单独上传。正常同步继续使用原游标和服务端版本校验。
 - 流水的来源/目标库位区分 JSON 空值与文本。同步事务仅修正不存在对应真实库位的历史 `null` 字符串引用，保留流水、库存和原时间；不新增 schema 迁移。
-- Android 设置和库存内容消费外层安全区域后处理 IME inset；主导航切换清除输入焦点。库存的全部、低库存、分类、库位、排序共用单行横向滚动栏，直接下拉立即生效；不再提供重复的综合筛选按钮与面板。底部 NavigationBar 在 IME 实际遮住底部时使用 NavigationSuiteType.None 释放占高，库存外部底边距同时归零，页面继续负责 imePadding；不改变 MainActivity 的全局窗口策略，侧边 rail 不受影响。
+- Android 设置和库存内容消费外层安全区域后处理 IME inset；主导航切换清除输入焦点。库存的全部、低库存、分类、库位、排序共用单行横向滚动栏，直接下拉立即生效；不再提供重复的综合筛选按钮与面板。手机由主 Scaffold 管理紧凑底部导航和库存添加按钮，IME 实际遮住底部时隐藏两者，库存外部底边距同时归零，页面继续负责 imePadding；不改变 MainActivity 的全局窗口策略，侧边 rail 不受影响。
+- Android 的「添加 / 导入」以半屏选择器覆盖库存列表，关闭后保留原列表状态。扫码或查询、批量入库和手工录入各有独立入口，项目用料和备份恢复也可从此进入。详情在首段显示总量、最低库存和各库位实存。出入库复核显示库位数量和总量变化，调拨同时列出来源和目标库位；入库复核区分零金额和未知成本。确认后由库存事务重新校验并写入。
+- Android 的 BOM 批量出库和 Excel 恢复使用独立复核页。BOM 结果先显示待处理物料与成本摘要，返回设置保留文件和匹配草稿，出库回执显示在结果页顶部。概览和记录列表共用流水详情，调拨数量取实际移动量，净变化单独说明。标签工具提供模板、库位码、打印机和打印队列入口。发现未完成的队列时，模板入口提示先核对现有任务。
+- Android 界面使用本地 VectorDrawable 呈现原型使用的 Lucide 线性图标。许可保存在 `android-client/app/src/main/res/raw/lucide_icon_license.txt`。
 - 主 Tab 与设置分组内容使用 180ms 原生 Animatable 淡入，只组合当前页面；独立 SecondaryPageScaffold 额外上移 8dp，不在普通重组或 IME 变化时重播。原生时长缩放响应系统设置，不改系统配置。SaveableStateHolder 保留草稿和滚动状态。
 - Android 添加菜单共用“添加元件”入口，扫码/商城查询表单提供手动填写操作，复用完整元件编辑器；不再暴露独立手动录入与 Component Hub 迁移菜单。旧迁移解析、已有文件和 Windows 路径未改动。
 - 库存筛选、结果操作、多选区与元件行共用一个LazyColumn；键盘展开或短窗口时可把头部滚出以完整查看元件，不固定占满列表高度。搜索值仍来自原ViewModel，滚回顶部可继续调整筛选，不增加库存提交入口。
@@ -285,7 +288,10 @@ and final submission. Long bodies use an explicit copy/paste path rather than
 silent truncation. No GitHub token, OAuth secret or feedback server is required.
 See [feedback and scan diagnostics](feedback-and-scan-diagnostics.md).
 
-- Built with Jetpack Compose and Material 3.
+- Built with Jetpack Compose and Material 3. Appearance follows the system by
+  default; light/dark overrides and Teal/Mist blue/Sand accents persist in
+  appearance-only SharedPreferences. Changes update the theme and system bars
+  without submitting sync or import drafts. Printed labels retain their own palette.
 - Current implementation is a stable-mode local-first client backed by
   on-device SQLite and shared preferences.
 - User-facing copy is routed through Android string resources, with a
@@ -295,9 +301,14 @@ See [feedback and scan diagnostics](feedback-and-scan-diagnostics.md).
   sample bundles plus content-level preview composables so Preview rendering
   does not depend on Android Studio resolving the runtime `R.string` graph.
 - Navigation centers on four adaptive top-level destinations: `Home`,
-  `Inventory`, `Records`, and `Settings`. Home presents the summary; settings
-  has one main entry with section drill-down and direct sync-section routing.
-  Inventory's Import and scan bottom sheet has Add component, Batch inbound
+  `Inventory`, `Records`, and `Settings`. Home presents the summary. Settings
+  groups its Appearance, import, language, sync, warehouse/data, feedback and
+  updates entries around a read-only summary of the loaded local inventory.
+  The printing shortcut opens the existing label tools. Compact settings sections
+  hide the bottom tabs and return to the saved settings list; wider layouts keep
+  the adaptive panes and rail. The sync section remains directly addressable.
+  The compact inventory's docked Add / Import action opens the existing sheet
+  with Add component, Batch inbound
   and Project materials. Batch inbound uses one local draft for package scans,
   C-code text or XLSX lists, and LCSC order XLS files. Add component includes lookup, scanning and manual entry;
   Project materials unifies BOM and manual picking. Data migration is not a
@@ -323,8 +334,17 @@ See [feedback and scan diagnostics](feedback-and-scan-diagnostics.md).
   window size classes for width handling, and
   `NavigableListDetailPaneScaffold` for Inventory list-detail behavior. The
   Inventory header treats search as the primary action through
-  an inline `OutlinedTextField`, with results visible while typing, fixed horizontal filters and denser inventory rows instead
-  of the older stacked filter-card layout. It also includes quantity-first
+  a filled text field, with results visible while typing and all five filters
+  on a single horizontally scrollable row. Compact rows emphasize quantity,
+  with a separate overflow target alongside swipe actions. Issued quantity and
+  last update remain visible in detail. The detail uses a flat hierarchy and
+  a two-column field grid where width and font scaling permit. Its actions call
+  the existing movement editor; current inventory cost and catalog reference
+  price are displayed separately. `SavedStateHandle` stores only filter values and
+  selection ID, and the first loaded projection validates restored selection.
+  Loading uses a separate list state so it cannot reset the saved scroll position.
+  Compact detail and delete confirmation each use their own target ID.
+  Inventory also includes quantity-first
   import flows for JLC copied mobile product text, package QR payloads,
   supplier packaging and reel label OCR, and generated warehouse labels.
   The same import screen accepts a camera photo or an image from the device.
@@ -483,7 +503,7 @@ retained historical implementation, not an actively maintained client.
   recent activity, and sync posture instead of acting as the primary edit page.
 - `Settings` is organized as grouped sync forms plus diagnostics rather than
   mirrored summary cards. Native About pages identify the author as
-  `BH2VSQ`, show installed versions and GPLv3, and retain GitHub Release
+  `Rafael-Ikaros`, show installed versions and GPLv3, and retain GitHub Release
   checks and platform download/fallback actions.
 - The implemented behavior matches Android at the business level and follows
   Windows-native layout conventions.

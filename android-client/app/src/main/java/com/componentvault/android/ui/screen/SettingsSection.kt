@@ -11,6 +11,16 @@ internal enum class SettingsSection {
     App,
     Feedback,
     About,
+    Appearance,
+    Theme,
+    Accent,
+    ;
+
+    val parent: SettingsSection?
+        get() = when (this) {
+            Theme, Accent -> Appearance
+            else -> null
+        }
 }
 
 @Composable
@@ -21,6 +31,9 @@ internal fun SettingsSection.title(strings: ComponentVaultStrings): String = whe
     SettingsSection.App -> strings.settings.languageTitle
     SettingsSection.Feedback -> stringResource(R.string.feedback_title)
     SettingsSection.About -> strings.settings.aboutTitle
+    SettingsSection.Appearance -> stringResource(R.string.appearance_title)
+    SettingsSection.Theme -> stringResource(R.string.appearance_theme)
+    SettingsSection.Accent -> stringResource(R.string.appearance_accent)
 }
 
 @Composable
@@ -31,4 +44,7 @@ internal fun SettingsSection.supporting(strings: ComponentVaultStrings): String 
     SettingsSection.App -> strings.settings.languageSubtitle
     SettingsSection.Feedback -> stringResource(R.string.feedback_section_supporting)
     SettingsSection.About -> strings.settings.aboutSubtitle
+    SettingsSection.Appearance -> stringResource(R.string.appearance_description)
+    SettingsSection.Theme -> stringResource(R.string.appearance_theme_hint)
+    SettingsSection.Accent -> stringResource(R.string.appearance_accent_hint)
 }

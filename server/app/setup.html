@@ -141,7 +141,7 @@
   window.addEventListener('languagechange', () => { if (languageChoice === 'system') applyLanguage(); });
   // Resolve relative to the page so a reverse-proxy path prefix also works.
   const base = location.pathname.replace(/\/$/, '').replace(/\/setup$/, '');
-  let token = '', configured = false, locked = [], sessionCsrf = ''; 
+  let token = '', configured = false, locked = [], sessionCsrf = '';
   applyLanguage();
   async function request(path, options = {}) {
     const method = (options.method || 'GET').toUpperCase();

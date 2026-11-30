@@ -8,7 +8,7 @@
 本分支 APK 的 Android `applicationId` 是：
 
 ```text
-com.bh2vsq.componentmanager
+com.componentvault.android
 ```
 
 上游版本使用 `com.componentvault.android`。Android 根据 `applicationId` 区分安装应用，因此两个 APK 可以同时安装。
@@ -36,7 +36,7 @@ keytool -genkeypair -v `
 
 ### 配置 GitHub Secrets
 
-进入 `BH2VSQ/Component_Manager`：
+进入 `Rafael-Ikaros/Component_Manager`：
 
 `Settings → Secrets and variables → Actions → New repository secret`
 
@@ -62,7 +62,7 @@ base64 -w 0 component-manager-bh2vsq-release.p12
 ```
 
 工作流会在临时 Runner 目录还原 keystore，构建后由 `apksigner verify` 检查签名，并验证 APK 的 package name 必须是
-`com.bh2vsq.componentmanager`。四个 Secrets 缺少任意一个都会失败，不会退回 Debug 签名 APK。
+`com.componentvault.android`。四个 Secrets 缺少任意一个都会失败，不会退回 Debug 签名 APK。
 
 ## 3. 发布方式
 
@@ -112,16 +112,16 @@ git push origin v1.2.3
 
 ## 4. 从哪里下载 APK
 
-- **GitHub Release**：`Releases` 页面中的 `component-manager-bh2vsq-android-release.apk`，可作为面向用户的长期下载地址。
+- **GitHub Release**：`Releases` 页面中的 `component-vault-android-release.apk`，可作为面向用户的长期下载地址。
 - **Actions Artifact**：打开工作流运行记录，在 Artifacts 区域下载 `android-release-apk`；适合无 Tag 的测试构建，Artifact 会按 GitHub 保存期限过期。
 
-应用内“检查更新”现在只查询 `BH2VSQ/Component_Manager`，并且只接受本仓库、相同 Tag 下的指定 APK 文件名。
+应用内“检查更新”现在只查询 `Rafael-Ikaros/Component_Manager`，并且只接受本仓库、相同 Tag 下的指定 APK 文件名。
 请勿在 Release 中随意改名，否则应用内更新检查将找不到 APK。
 
 ## 5. 推荐的首次发布验收
 
 1. 先运行一次 `workflow_dispatch`，不填 `release_tag`，确认 Artifact 生成。
-2. 下载 APK，使用 Android Package Manager 验证安装包名为 `com.bh2vsq.componentmanager`。
+2. 下载 APK，使用 Android Package Manager 验证安装包名为 `com.componentvault.android`。
 3. 在已安装上游版本的测试设备上安装，确认两个应用并存。
 4. 配置并保管好签名密钥后，发布一个 dev Tag，确认应用内能检测并下载本仓库 Release。
 5. 用同一密钥发布更高版本，验证可覆盖升级且保留新应用的本地数据。

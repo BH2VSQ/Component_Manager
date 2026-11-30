@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -65,6 +67,12 @@ import com.componentvault.android.data.ReleaseCheckResult
 import com.componentvault.android.data.ServerAccountLogin
 import com.componentvault.android.data.UpdateChannel
 import com.componentvault.android.data.UpdatePreferences
+import com.componentvault.android.data.AppearanceMode
+import com.componentvault.android.data.AppearanceAccent
+import com.componentvault.android.ui.theme.LocalAppearance
+import com.componentvault.android.ui.theme.LocalOnAppearanceChange
+import com.componentvault.android.ui.theme.isDarkTheme
+import com.componentvault.android.ui.theme.vaultAccentColors
 import com.componentvault.android.model.AppLanguage
 import com.componentvault.android.model.AppPreferences
 import com.componentvault.android.model.ImportLearningSummary
@@ -106,7 +114,7 @@ internal fun SettingsRouteScreen(
                     TextButton(
                         onClick = {
                             if (canStepBackToSectionList) {
-                                onSelectSection(null)
+                                onSelectSection(selectedSection?.parent)
                             } else {
                                 onDismiss()
                             }
@@ -317,7 +325,7 @@ internal fun SettingsContent(
         // Budget the content left after the shell, insets and page margins.
         val showTwoPanes = layoutMode.showsListDetail && maxWidth >= 700.dp
         BackHandler(enabled = !showTwoPanes && selectedSection != null) {
-            onSelectSection(null)
+            onSelectSection(selectedSection?.parent)
         }
         val detail: @Composable (Modifier) -> Unit = { modifier ->
             sectionStateHolder.SaveableStateProvider(section.name) {
@@ -329,6 +337,7 @@ internal fun SettingsContent(
                 ) {
                     settingsSectionDetailItems(
                         section = section,
+                        onSelectSection = onSelectSection,
                         showSectionHeading = showTwoPanes,
                         strings = strings,
                         serverUrl = serverUrl,
@@ -417,7 +426,7 @@ internal fun SettingsContent(
                     }
                     item {
                         SettingsSectionList(
-                            selectedSection = section,
+                            selectedSection = section.parent ?: section,
                             onSelectSection = onSelectSection,
                             onManageLocations = onManageLocations,
                             onBackupRestore = onBackupRestore,
@@ -498,10 +507,15 @@ private fun SettingsSectionList(
                     stringResource(R.string.settings_backup_hint).takeUnless { compact }, false, action)
             }
         }
-        SettingsSection.entries.forEach { section ->
+        SettingsSection.entries.filter { it.parent == null }.forEach { section ->
+            val supporting = if (section == SettingsSection.Appearance) {
+                stringResource(LocalAppearance.current.mode.labelResource())
+            } else {
+                section.supporting(strings)
+            }
             SettingsSectionCard(
                 title = section.title(strings),
-                supporting = section.supporting(strings).takeUnless { compact },
+                supporting = supporting.takeUnless { compact },
                 selected = section == selectedSection,
                 onClick = { onSelectSection(section) },
                 modifier = Modifier.testTag("settings_group_${section.name}"),
@@ -622,7 +636,7 @@ private fun SettingsAboutPane(showHeading: Boolean = true) {
         )
         ValueBlock(
             label = stringResource(R.string.settings_about_author),
-            value = "BH2VSQ",
+            value = "Rafael-Ikaros",
         )
         ValueBlock(
             label = strings.settings.localStorage,
@@ -824,12 +838,13 @@ private fun releasePublishedDate(release: com.componentvault.android.data.GitHub
     return if (date.isBlank()) stringResource(R.string.settings_update_date_unknown) else date
 }
 
-private const val PROJECT_URL = "https://github.com/BH2VSQ/Component_Manager"
-private const val OPEN_SOURCE_URL = "https://github.com/BH2VSQ/Component_Manager/blob/master/LICENSE.txt"
-private const val RELEASES_URL = "https://github.com/BH2VSQ/Component_Manager/releases"
+private const val PROJECT_URL = "https://github.com/Rafael-Ikaros/Component_Manager"
+private const val OPEN_SOURCE_URL = "https://github.com/Rafael-Ikaros/Component_Manager/blob/master/LICENSE.txt"
+private const val RELEASES_URL = "https://github.com/Rafael-Ikaros/Component_Manager/releases"
 
 private fun androidx.compose.foundation.lazy.LazyListScope.settingsSectionDetailItems(
     section: SettingsSection,
+    onSelectSection: (SettingsSection?) -> Unit,
     showSectionHeading: Boolean,
     strings: ComponentVaultStrings,
     serverUrl: String,
@@ -1009,6 +1024,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsSectionDetail
         SettingsSection.QuotePricing -> {
             item { FilamentQuotePricingSettingsPane() }
         }
+        SettingsSection.Appearance -> item { SettingsAppearancePane(onSelectSection = { onSelectSection(it) }) }
+        SettingsSection.Theme -> item { ThemeChoices() }
+        SettingsSection.Accent -> item { AccentChoices() }
         SettingsSection.ImportAndOcr -> {
             item {
                 SectionPane(
@@ -1193,10 +1211,12 @@ private fun SettingsChoiceRow(
     subtitle: String,
     selected: Boolean,
     onClick: () -> Unit,
+    tag: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (tag == null) Modifier else Modifier.testTag(tag))
             .clickable(role = Role.RadioButton, onClick = onClick),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -1220,6 +1240,105 @@ private fun SettingsChoiceRow(
             selected = selected,
             onClick = null,
         )
+    }
+}
+
+private fun AppearanceMode.labelResource(): Int = when (this) {
+    AppearanceMode.System -> R.string.appearance_system
+    AppearanceMode.Light -> R.string.appearance_light
+    AppearanceMode.Dark -> R.string.appearance_dark
+}
+
+private fun AppearanceMode.descriptionResource(): Int = when (this) {
+    AppearanceMode.System -> R.string.appearance_system_description
+    AppearanceMode.Light -> R.string.appearance_light_description
+    AppearanceMode.Dark -> R.string.appearance_dark_description
+}
+
+private fun AppearanceAccent.labelResource(): Int = when (this) {
+    AppearanceAccent.Teal -> R.string.appearance_teal
+    AppearanceAccent.Blue -> R.string.appearance_blue
+    AppearanceAccent.Sand -> R.string.appearance_sand
+}
+
+private fun AppearanceAccent.descriptionResource(): Int = when (this) {
+    AppearanceAccent.Teal -> R.string.appearance_teal_description
+    AppearanceAccent.Blue -> R.string.appearance_blue_description
+    AppearanceAccent.Sand -> R.string.appearance_sand_description
+}
+
+@Composable
+private fun SettingsAppearancePane(onSelectSection: (SettingsSection) -> Unit) {
+    val appearance = LocalAppearance.current
+    val darkTheme = appearance.isDarkTheme()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionPane(
+            title = stringResource(R.string.appearance_title),
+            supporting = stringResource(R.string.appearance_description),
+        ) {
+            TextButton(
+                onClick = { onSelectSection(SettingsSection.Theme) },
+                modifier = Modifier.testTag("appearance_open_theme"),
+            ) {
+                Text(stringResource(R.string.appearance_theme))
+            }
+            Text(
+                text = stringResource(appearance.mode.labelResource()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(
+                onClick = { onSelectSection(SettingsSection.Accent) },
+                modifier = Modifier.testTag("appearance_open_accent"),
+            ) {
+                Text(stringResource(R.string.appearance_accent))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(18.dp).background(vaultAccentColors(appearance.accent, darkTheme).primary, androidx.compose.foundation.shape.CircleShape))
+                Text(stringResource(appearance.accent.labelResource()), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text(
+            text = stringResource(R.string.appearance_stock_color_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun ThemeChoices() {
+    val appearance = LocalAppearance.current
+    val change = LocalOnAppearanceChange.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppearanceMode.entries.forEach { mode ->
+            SettingsChoiceRow(
+                title = stringResource(mode.labelResource()),
+                subtitle = stringResource(mode.descriptionResource()),
+                selected = appearance.mode == mode,
+                onClick = { change(appearance.copy(mode = mode)) },
+                tag = "appearance_mode_${mode.name}",
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccentChoices() {
+    val appearance = LocalAppearance.current
+    val change = LocalOnAppearanceChange.current
+    val darkTheme = appearance.isDarkTheme()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppearanceAccent.entries.forEach { accent ->
+            SettingsChoiceRow(
+                title = stringResource(accent.labelResource()),
+                subtitle = stringResource(accent.descriptionResource()),
+                selected = appearance.accent == accent,
+                onClick = { change(appearance.copy(accent = accent)) },
+                tag = "appearance_accent_${accent.name}",
+            )
+        }
     }
 }
 

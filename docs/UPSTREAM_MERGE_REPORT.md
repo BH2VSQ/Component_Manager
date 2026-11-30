@@ -1,43 +1,38 @@
-# 上游变更检查与迁移报告
+# Upstream merge report
 
-本次以用户提供的 `Component_Manager-master.zip` 作为修改基线，以 `Component_Manager-master-upstream.zip` 作为上游参考。检查为逐文件比较，不将任一压缩包整体覆盖到另一方。
+## Source and ancestry
 
-## 版本与差异概况
+- Upstream repository: `Rafael-Ikaros/Component_Manager`
+- Upstream target: `master` at `9ddc18b6613e05413b28bc9f6fbea32440fe0328` (the uploaded `Component_Manager-upstream.zip` matches this commit)
+- Fork source: `BH2VSQ/Component_Manager` at `4f1f5cea44dcae8f2961a82344e39ab5e4a98dcc` (Rev.6.8)
+- Common ancestor: `87e58e0a573eed4a3ed1460864857bfd280ee2f5`
+- Divergence before merge: fork 52 commits ahead; upstream 29 commits ahead; 32 file paths changed on both sides.
 
-- 当前源码包：852 个文件（不含本次生成的 2 个交付文档/测试文件）。
-- 上游源码包：881 个文件。
-- 两边共有路径：817 个，其中内容不同的文件 182 个。
-- 当前包独有文件：35 个；上游包独有文件：64 个。
-- 共有文件差异主要分布在 Android（107 个）、服务端（20 个）、Web 管理台（17 个）、文档（12 个）、部署工具（7 个）、Windows 客户端（6 个）、CI（3 个）和更新器（3 个）。
+## Merged content
 
-## 已迁移
+1. Started from the Rev.6.8 working source and incorporated upstream changes that did not overlap with local changes, plus upstream-only source/resource/test files that are independent of the typed-inventory routes.
+2. Integrated the upstream appearance subsystem: `AppearancePreferenceStore`, system/light/dark mode, teal/blue/sand accent palette, theme composition locals, `MainActivity` application, bilingual resources, and appearance preference/theme tests. Added Appearance, Theme, and Accent as a nested settings route while keeping the local Quote Pricing settings page.
+3. Restored Android `applicationId` to `com.componentvault.android`; `namespace` remains unchanged. Updated Release package verification, release APK asset name (`component-vault-android-release.apk`), update parser/downloader, issue URL, README links, and active release documentation to `Rafael-Ikaros/Component_Manager`.
+4. Preserved the local version line (`versionCode=35`, `versionName=0.8.0`) and the existing signing configuration; release workflow still requires signing secrets and verifies the APK signature.
+5. Added upstream appearance mode and accent preferences to the existing Settings route, and merged language-aware sync summaries plus the upstream sync connection regression tests.
 
-1. Android 库存状态投影器采用上游对库存分配按 `componentId` 预分组缓存的实现，避免筛选/详情反复对全部分配记录执行 `groupBy`。保留当前分支额外的仓库树类别映射、封装筛选及类型化库存状态。
-2. CI 增加本次新增的 `TypedInventoryFilterSemanticsTest`，确保耗材跨品牌材料合并、品牌与材料组合筛选、零件货架与收纳位交集筛选进入 Android 回归任务。
-3. 本次新增的服务端分类重命名回归用例继续由现有 pytest 全量任务执行。
+## Deliberate compatibility decisions
 
-## 已检查但未直接覆盖的冲突
+- Kept local typed inventory and warehouse-tree implementations for `InventoryRepository`, `InventorySyncService`, `InventoryUiState`, `InventoryStateProjector`, `InventoryViewModel`, inventory forms, import/backup screens, app shell, and route composition. These contain the local filament/parts inventory, category/package leaf routing, typed movements/low-stock data, `.pack` backup/restore and associated migration semantics.
+- Kept local RFID, spool inventory, quote calculator/workspace, project-set storage/read-only protection, receipt PNG and steganographic verification files/tests.
+- Did not reintroduce upstream `DefaultImportLocationSetting.kt` or the old global default/remember-last import-location preference. In this branch those preferences are retired because typed inventory determines the correct warehouse leaf from item type/package or filament brand/material.
+- The upstream UI redesign and interaction changes in the 32 shared/conflicting paths were not blindly copied over local typed workflows. This merge integrates upstream non-conflicting UI/features and the independent appearance feature, but it is not a complete port of every V2 screen layout from upstream. A reviewer should treat those shared screens as intentionally compatibility-preserving local implementations. The upstream-only `InventoryPhaseOneUiTest` was not carried over because it asserts the unported V2 row/overflow layout; the existing fork UI test suite remains in place.
+- Restoring `applicationId` from the fork-specific `com.bh2vsq.componentmanager` to the upstream `com.componentvault.android` changes Android's application identity. Android will not upgrade the fork-specific installation in place or transfer its private app data automatically. Before installing this build, export an inventory `.pack` backup from the old app and import it after installing the upstream-package build. The old app can remain installed until the new installation has been verified.
 
-### Android 设置与库存页面
+## Validation
 
-上游新增外观偏好、设置路由脚手架、Vault 菜单页面等实现，并将默认导入库位偏好重新带回 `AppPreferences` 和设置界面。当前分支在多类型库存重构中已明确移除统一默认导入库位，并以“元件种类 / 封装叶节点”和独立耗材、零件仓库树作为数据来源。直接复制上游 `AppPreferences.kt`、`SettingsScreen.kt`、`ComponentVaultApp.kt` 或导入设置组件会重新引入已退役的库位语义，且可能覆盖当前账户入口、仓库树、PACK 备份和类型化库存路由，因此保留当前业务实现。
+- Confirmed uploaded upstream archive commit equals the current upstream `master` commit.
+- Confirmed the fork source tree matches the fork GitHub `master` tree at Rev.6.8 before merging.
+- XML validation: 129 resource XML files parsed; duplicate resource names in `values*` folders: 0.
+- Kotlin parser pass over app main and test sources: no syntax/structural diagnostics. This is not a substitute for Gradle type-checking or Android compilation.
+- Python `compileall` passed for server, updater and deployment modules. Available focused tests: 33 passed; 7 container tests could not execute because Docker is not installed. Server integration test collection could not complete because the environment lacks `xlrd`.
+- Full Android compilation and unit tests remain unverified: the Gradle wrapper needs Gradle 8.11.1, but this environment cannot resolve `services.gradle.org` to download it.
 
-上游 `InventoryStateProjector` 删除了当前分支的 `WarehouseTreeRepository.ComponentFilterSnapshot` 映射和封装筛选。本次只迁移无冲突的分配索引优化，没有采用会丢失仓库树类别/封装语义的整段投影器代码。
+## PR target
 
-### 服务端与 Web
-
-当前分支独有的 `inventory_types`、`typed_inventory_sync`、`pack_backup`、`bom_management` 及对应数据库结构承载类型化库存、分类关系、同步和 `.pack` 备份。上游 `main.py`、`database.py` 没有这些本地功能的等价实现，整文件覆盖会丢失 API 路由和数据库表；因此保留当前服务端骨架，并在当前分类更新接口中补齐重命名联动。
-
-Web 管理台的通用账户、设置及库存页面改动与当前分支多类型库存入口有较多重叠，但上游没有等价的完整分类树/耗材材料共享筛选实现。未以旧版单库存页面替换当前类型化库存页面。
-
-### Docker / Compose 部署
-
-当前包使用单一 `app` 容器同时提供 API 与 Web，并保留旧 `api`、`web` 命令兼容；上游 Compose、Dockerfile、entrypoint、healthcheck 和渠道切换脚本改成 API 与 Web 分离的服务布局。两套服务拓扑、镜像标签和升级器服务发现方式不兼容。未部分覆盖部署文件，避免出现 Compose 端口、容器标签、Updater 探测目标不一致。
-
-### 上游独有文件
-
-上游独有的外观主题、V2 图标资源和相关测试依赖一套配套设置页/导航实现；仅复制资源文件不会产生完整功能，复制页面则会覆盖当前路由与设置状态。此次不纳入，以免引入未完整迁移的 UI 依赖。
-
-## 结论
-
-本次以当前源码中的类型化库存功能为基础，对重叠代码做了可兼容的小范围上游迁移；对于上游整段实现会删除或改变当前仓库树、PACK、账户或部署语义的部分，明确保留当前分支。上游检查结果和未迁移原因均记录在本文件中，后续若要迁移外观主题或 Docker 服务拆分，应作为独立的大版本改造并配套迁移其所有依赖与部署文档。
+The source ZIP is a merged working tree based on the Rev.6.8 fork snapshot with upstream changes applied. The patch is generated against upstream `9ddc18b6613e05413b28bc9f6fbea32440fe0328`; apply it on a clean checkout of that exact upstream commit before creating a PR branch.
